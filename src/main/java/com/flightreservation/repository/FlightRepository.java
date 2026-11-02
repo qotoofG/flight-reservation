@@ -1,0 +1,34 @@
+package com.flightreservation.repository;
+
+import com.flightreservation.entity.Flight;
+import com.flightreservation.enums.FlightStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+import java.time.ZonedDateTime;
+
+public interface FlightRepository  extends JpaRepository<Flight,Long> {
+
+    @Query("""
+            SELECT f
+            FROM Flight f
+            WHERE f.departureAirportCode = :from
+            AND f.arrivalAirportCode = :to
+            AND f.departureDateTime >= :start
+            AND f.departureDateTime < :end
+            AND f.availableSeats >= :seats
+            AND f.flightStatus = :status
+            """)
+    Page<Flight> searchAvailableFlights(
+            @Param("from") String from,
+            @Param("to") String to,
+            @Param("start") ZonedDateTime start,
+            @Param("end") ZonedDateTime end,
+            @Param("status") FlightStatus status,
+            @Param("seats") int seats,
+            Pageable pageable
+    );
+}
