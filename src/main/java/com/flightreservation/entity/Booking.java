@@ -86,6 +86,10 @@ public class Booking {
         this.bookingStatus = BookingStatus.CANCELLED;
     }
 
+    public void confirm(){
+        this.bookingStatus = BookingStatus.CONFIRMED;
+    }
+
     public void addPassenger(Passenger passenger) {
         this.passengers.add(passenger);
     }
