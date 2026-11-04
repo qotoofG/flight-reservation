@@ -70,6 +70,7 @@ public class Flight {
     @Column(nullable = false)
     private int capacity;
 
+    @Setter
     @Enumerated(EnumType.STRING)
     @Column(name = "flight_status",nullable = false)
     private FlightStatus flightStatus;

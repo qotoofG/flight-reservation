@@ -36,7 +36,8 @@ public class Booking {
 
     @Setter
     @NotBlank
-    @Column(nullable = false)
+    @Size(max = 20)
+    @Column(nullable = false, length = 20)
     private String contactPhoneNumber;
 
     @Setter
