@@ -1,0 +1,86 @@
+package com.flightreservation.mapper;
+
+import com.flightreservation.dto.request.CreateFlightRequestDTO;
+import com.flightreservation.dto.response.FlightBookingDTO;
+import com.flightreservation.dto.response.FlightDetailsResponseDTO;
+import com.flightreservation.dto.response.FlightResponseDTO;
+import com.flightreservation.dto.response.FlightSummaryResponseDTO;
+import com.flightreservation.entity.Flight;
+import org.springframework.stereotype.Component;
+
+@Component
+public class FlightMapper {
+
+    public FlightSummaryResponseDTO toFlightSummary(Flight flight){
+        return FlightSummaryResponseDTO.builder()
+                .flightId(flight.getId())
+                .flightNumber(flight.getFlightNumber())
+                .airline(flight.getAirline())
+                .departureAirportCode(flight.getDepartureAirportCode())
+                .arrivalAirportCode(flight.getArrivalAirportCode())
+                .departureDateTime(flight.getDepartureDateTime())
+                .arrivalDateTime(flight.getArrivalDateTime())
+                .basePrice(flight.getBasePrice())
+                .availableSeats(flight.getAvailableSeats())
+                .flightStatus(flight.getFlightStatus())
+                .build();
+    }
+
+    public FlightDetailsResponseDTO toFlightDetails(Flight flight){
+        return FlightDetailsResponseDTO.builder()
+                .flightId(flight.getId())
+                .flightNumber(flight.getFlightNumber())
+                .airline(flight.getAirline())
+                .departureAirportCode(flight.getDepartureAirportCode())
+                .arrivalAirportCode(flight.getArrivalAirportCode())
+                .departureDateTime(flight.getDepartureDateTime())
+                .arrivalDateTime(flight.getArrivalDateTime())
+                .basePrice(flight.getBasePrice())
+                .availableSeats(flight.getAvailableSeats())
+                .flightStatus(flight.getFlightStatus())
+                .capacity(flight.getCapacity())
+                .build();
+    }
+
+    public FlightBookingDTO toFlightBooking(Flight flight){
+        return FlightBookingDTO.builder()
+                .flightId(flight.getId())
+                .flightNumber(flight.getFlightNumber())
+                .airline(flight.getAirline())
+                .departureAirportCode(flight.getDepartureAirportCode())
+                .arrivalAirportCode(flight.getArrivalAirportCode())
+                .departureDateTime(flight.getDepartureDateTime())
+                .arrivalDateTime(flight.getArrivalDateTime())
+                .build();
+    }
+
+    public FlightResponseDTO toFlightResponse(Flight flight,String message){
+        return FlightResponseDTO.builder()
+                .flightId(flight.getId())
+                .flightNumber(flight.getFlightNumber())
+                .airline(flight.getAirline())
+                .departureAirportCode(flight.getDepartureAirportCode())
+                .arrivalAirportCode(flight.getArrivalAirportCode())
+                .departureDateTime(flight.getDepartureDateTime())
+                .arrivalDateTime(flight.getArrivalDateTime())
+                .basePrice(flight.getBasePrice())
+                .availableSeats(flight.getAvailableSeats())
+                .flightStatus(flight.getFlightStatus())
+                .capacity(flight.getCapacity())
+                .message(message)
+                .build();
+    }
+
+    public Flight toEntity(CreateFlightRequestDTO dto){
+        return Flight.builder()
+                .flightNumber(dto.getFlightNumber())
+                .airline(dto.getAirline())
+                .departureAirportCode(dto.getDepartureAirportCode())
+                .arrivalAirportCode(dto.getArrivalAirportCode())
+                .departureDateTime(dto.getDepartureDateTime())
+                .arrivalDateTime(dto.getArrivalDateTime())
+                .basePrice(dto.getBasePrice())
+                .capacity(dto.getCapacity())
+                .build();
+    }
+}
