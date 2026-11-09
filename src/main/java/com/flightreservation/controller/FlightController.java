@@ -1,5 +1,6 @@
 package com.flightreservation.controller;
 
+import com.flightreservation.dto.response.FlightDetailsResponseDTO;
 import com.flightreservation.dto.response.FlightSummaryResponseDTO;
 import com.flightreservation.dto.response.PageResponseDTO;
 import com.flightreservation.service.FlightService;
@@ -10,10 +11,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDate;
 
@@ -32,6 +30,12 @@ public class FlightController {
     ){
         PageResponseDTO<FlightSummaryResponseDTO> flights = service.searchFlights(from,to,date,pageable);
         return ResponseEntity.ok(flights);
+    }
+
+    @GetMapping("/{flightId}")
+    public ResponseEntity<FlightDetailsResponseDTO>getFlightDetails(@PathVariable Long flightId){
+        FlightDetailsResponseDTO flight = service.getFlightDetails(flightId);
+        return ResponseEntity.ok(flight);
     }
 
 }

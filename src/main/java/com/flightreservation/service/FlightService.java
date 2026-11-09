@@ -1,5 +1,7 @@
 package com.flightreservation.service;
 
+import com.flightreservation.dto.response.FlightDetailsResponseDTO;
+import com.flightreservation.exception.customexceptions.FlightNotFoundException;
 import com.flightreservation.util.AirportTimeZones;
 import com.flightreservation.dto.response.FlightSummaryResponseDTO;
 import com.flightreservation.dto.response.PageResponseDTO;
@@ -18,6 +20,7 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 @RequiredArgsConstructor
@@ -77,5 +80,13 @@ public class FlightService {
                 .totalElements(flightDTOs.getTotalElements())
                 .totalPages(flightDTOs.getTotalPages())
                 .build();
+    }
+
+    @Transactional(readOnly = true)
+    public FlightDetailsResponseDTO getFlightDetails(Long flightId){
+        Flight flight = repo.findById(flightId).orElseThrow(
+                () -> new FlightNotFoundException(flightId)
+        );
+         return mapper.toFlightDetails(flight);
     }
 }
