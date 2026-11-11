@@ -32,4 +32,9 @@ public interface FlightRepository  extends JpaRepository<Flight,Long> {
             @Param("seats") int seats,
             Pageable pageable
     );
+
+    boolean existsByFlightNumberAndDepartureDateTime(
+            String flightNumber,
+            ZonedDateTime departureDateTime
+    );
 }
