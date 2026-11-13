@@ -2,21 +2,26 @@ package com.flightreservation.service;
 
 import com.flightreservation.dto.request.CreateFlightRequestDTO;
 import com.flightreservation.dto.request.UpdateFlightRequestDTO;
-import com.flightreservation.dto.response.DeleteFlightResponseDTO;
-import com.flightreservation.dto.response.FlightResponseDTO;
+import com.flightreservation.dto.response.*;
+import com.flightreservation.entity.Booking;
 import com.flightreservation.entity.Flight;
+import com.flightreservation.enums.BookingStatus;
 import com.flightreservation.enums.FlightStatus;
 import com.flightreservation.exception.customexceptions.ConflictException;
 import com.flightreservation.exception.customexceptions.ResourceNotFoundException;
+import com.flightreservation.mapper.BookingMapper;
 import com.flightreservation.mapper.FlightMapper;
 import com.flightreservation.repository.BookingRepository;
 import com.flightreservation.repository.FlightRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.ZonedDateTime;
 
 @Service
@@ -25,6 +30,7 @@ public class AdminFlightService {
     private final FlightRepository repo;
     private final BookingRepository bookingRepo;
     private final FlightMapper mapper;
+    private final BookingMapper bookingMapper;
 
     private void validateFlightSchedule(ZonedDateTime departure , ZonedDateTime arrival){
         if(!departure.toInstant().isAfter(Instant.now())){
@@ -79,6 +85,7 @@ public class AdminFlightService {
                     "Cancelled or completed flights cannot be updated"
             );
         }
+
         if (!flight.getDepartureDateTime().toInstant().isAfter(Instant.now())) {
             throw new ConflictException("Flight has already departed and cannot be updated");
         }
@@ -89,16 +96,6 @@ public class AdminFlightService {
             throw new IllegalArgumentException(
                     "At least one field must be provided to update the flight"
             );
-        }
-
-        if (request.getBasePrice() != null) {
-            if (flight.getAvailableSeats() == 0) {
-                throw new ConflictException(
-                        "Cannot update the price of a fully booked flight"
-                );
-            }
-
-            flight.setBasePrice(request.getBasePrice());
         }
 
         if (request.getDepartureDateTime() != null
@@ -131,13 +128,19 @@ public class AdminFlightService {
                 throw new ConflictException(
                         "Another flight already exists with this flight number and departure date/time");
             }
-
             flight.setDepartureDateTime(newDeparture);
             flight.setArrivalDateTime(newArrival);
             flight.setFlightStatus(FlightStatus.DELAYED);
         }
+        if (request.getBasePrice() != null) {
+            if (flight.getAvailableSeats() == 0) {
+                throw new ConflictException(
+                        "Cannot update the price of a fully booked flight"
+                );
+            }
 
-
+            flight.setBasePrice(request.getBasePrice());
+        }
 
         return mapper.toFlightResponse(flight, "Flight updated successfully");
     }
@@ -152,5 +155,51 @@ public class AdminFlightService {
         }
         repo.deleteById(flightId);
         return new DeleteFlightResponseDTO(flightId, "Flight has been deleted");
+    }
+
+    @Transactional(readOnly = true)
+    public PageResponseDTO<BookingResponseDTO> viewBookings(Long flightId, LocalDate date, BookingStatus bookingStatus, Pageable pageable){
+        Page<Booking> bookings;
+
+        if (flightId != null){
+           if(!repo.existsById(flightId)) {
+               throw new ResourceNotFoundException("Flight not found with id " + flightId);
+           }
+            if (bookingStatus != null){
+                bookings = bookingRepo.findByFlight_IdAndBookingStatus(
+                        flightId, bookingStatus, pageable
+                );
+            }else {
+                bookings = bookingRepo.findByFlight_Id(flightId, pageable);
+            }
+        }
+        else if (date != null){
+            bookings = bookingRepo.findBookingsByDepartureLocalDate(
+                    date,
+                    bookingStatus == null ? null : bookingStatus.name(),
+                    pageable
+            );
+        }
+        else if (bookingStatus != null){
+            bookings = bookingRepo.findByBookingStatus(
+                    bookingStatus, pageable
+            );
+        }
+        else {
+            throw new IllegalArgumentException(
+                    "At least one search filter must be provided."
+            );
+        }
+        Page<BookingResponseDTO> bookingDto = bookings.map(
+                bookingMapper::toBookingResponse
+        );
+
+        return PageResponseDTO.<BookingResponseDTO>builder()
+                .content(bookingDto.getContent())
+                .page(bookingDto.getNumber())
+                .size(bookingDto.getSize())
+                .totalElements(bookingDto.getTotalElements())
+                .totalPages(bookingDto.getTotalPages())
+                .build();
     }
 }
