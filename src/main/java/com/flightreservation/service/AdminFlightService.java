@@ -1,0 +1,156 @@
+package com.flightreservation.service;
+
+import com.flightreservation.dto.request.CreateFlightRequestDTO;
+import com.flightreservation.dto.request.UpdateFlightRequestDTO;
+import com.flightreservation.dto.response.DeleteFlightResponseDTO;
+import com.flightreservation.dto.response.FlightResponseDTO;
+import com.flightreservation.entity.Flight;
+import com.flightreservation.enums.FlightStatus;
+import com.flightreservation.exception.customexceptions.ConflictException;
+import com.flightreservation.exception.customexceptions.ResourceNotFoundException;
+import com.flightreservation.mapper.FlightMapper;
+import com.flightreservation.repository.BookingRepository;
+import com.flightreservation.repository.FlightRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZonedDateTime;
+
+@Service
+@RequiredArgsConstructor
+public class AdminFlightService {
+    private final FlightRepository repo;
+    private final BookingRepository bookingRepo;
+    private final FlightMapper mapper;
+
+    private void validateFlightSchedule(ZonedDateTime departure , ZonedDateTime arrival){
+        if(!departure.toInstant().isAfter(Instant.now())){
+            throw new IllegalArgumentException("Departure date/time must be in the future");
+        }
+        if(!departure.isBefore(arrival)){
+            throw new IllegalArgumentException("Arrival date/time must be after departure date/time");
+        }
+        Duration duration = Duration.between(
+                departure.toInstant(),
+                arrival.toInstant()
+        );
+        if (duration.compareTo(Duration.ofHours(24)) > 0) {
+            throw new IllegalArgumentException("Flight duration cannot exceed 24 hours");
+        }
+    }
+
+    @Transactional
+    public FlightResponseDTO createFlight (CreateFlightRequestDTO request){
+        String flightNumber = request.getFlightNumber().strip().toUpperCase();
+        String from = request.getDepartureAirportCode().strip().toUpperCase();
+        String to = request.getArrivalAirportCode().strip().toUpperCase();
+        String airline = request.getAirline().strip();
+
+        if(from.equals(to)){
+            throw new IllegalArgumentException("Departure and arrival airports must be different");
+        }
+
+        validateFlightSchedule(request.getDepartureDateTime(),request.getArrivalDateTime());
+
+        if(repo.existsByFlightNumberAndDepartureDateTime(flightNumber, request.getDepartureDateTime())){
+            throw new ConflictException("A flight with this flight number and departure date/time already exists");
+        }
+
+        Flight flight = mapper.toEntity(request, flightNumber, airline, from, to);
+
+        Flight savedFlight = repo.save(flight);
+
+        return mapper.toFlightResponse(savedFlight, "Flight created successfully");
+
+    }
+
+    @Transactional
+    public FlightResponseDTO updateFlight(Long flightId, UpdateFlightRequestDTO request){
+        Flight flight = repo.findById(flightId).orElseThrow(
+                () -> new ResourceNotFoundException("Flight not found with id " + flightId)
+        );
+
+        if (flight.getFlightStatus() == FlightStatus.CANCELLED
+                || flight.getFlightStatus() == FlightStatus.COMPLETED) {
+            throw new ConflictException(
+                    "Cancelled or completed flights cannot be updated"
+            );
+        }
+        if (!flight.getDepartureDateTime().toInstant().isAfter(Instant.now())) {
+            throw new ConflictException("Flight has already departed and cannot be updated");
+        }
+
+        if (request.getDepartureDateTime() == null
+                && request.getArrivalDateTime() == null
+                && request.getBasePrice() == null) {
+            throw new IllegalArgumentException(
+                    "At least one field must be provided to update the flight"
+            );
+        }
+
+        if (request.getBasePrice() != null) {
+            if (flight.getAvailableSeats() == 0) {
+                throw new ConflictException(
+                        "Cannot update the price of a fully booked flight"
+                );
+            }
+
+            flight.setBasePrice(request.getBasePrice());
+        }
+
+        if (request.getDepartureDateTime() != null
+                && request.getArrivalDateTime() == null) {
+            throw new IllegalArgumentException(
+                    "Arrival date/time must be provided when changing departure date/time"
+            );
+        }
+
+        if (request.getDepartureDateTime() == null
+                && request.getArrivalDateTime() != null) {
+            throw new IllegalArgumentException(
+                    "Arrival date/time cannot be updated independently"
+            );
+        }
+
+        if (request.getDepartureDateTime() != null) {
+            ZonedDateTime newDeparture = request.getDepartureDateTime();
+            ZonedDateTime newArrival = request.getArrivalDateTime();
+
+            if (!newDeparture.isAfter(flight.getDepartureDateTime())) {
+                throw new IllegalArgumentException(
+                        "New departure date/time must be later than the current departure date/time");
+            }
+
+            validateFlightSchedule(newDeparture, newArrival);
+
+            if (repo.existsByFlightNumberAndDepartureDateTimeAndIdNot(
+                    flight.getFlightNumber(), newDeparture, flightId)) {
+                throw new ConflictException(
+                        "Another flight already exists with this flight number and departure date/time");
+            }
+
+            flight.setDepartureDateTime(newDeparture);
+            flight.setArrivalDateTime(newArrival);
+            flight.setFlightStatus(FlightStatus.DELAYED);
+        }
+
+
+
+        return mapper.toFlightResponse(flight, "Flight updated successfully");
+    }
+
+    @Transactional
+    public DeleteFlightResponseDTO deleteFlight(Long flightId){
+        Flight flight = repo.findById(flightId).orElseThrow(
+                () -> new ResourceNotFoundException("Flight not found with id " + flightId)
+        );
+        if(bookingRepo.existsByFlight_Id(flightId)){
+            throw new ConflictException("Cannot delete a flight that has existing bookings.");
+        }
+        repo.deleteById(flightId);
+        return new DeleteFlightResponseDTO(flightId, "Flight has been deleted");
+    }
+}

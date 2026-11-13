@@ -23,5 +23,4 @@ public class UpdateFlightRequestDTO {
     @Digits(integer = 8, fraction = 2)
     private BigDecimal basePrice;
 
-    private FlightStatus flightStatus;
 }

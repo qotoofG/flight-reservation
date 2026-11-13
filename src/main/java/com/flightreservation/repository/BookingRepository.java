@@ -17,6 +17,8 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
 
     boolean existsByBookingReference(String bookingReference);
 
+    boolean existsByFlight_Id(Long flightId);
+
     Page<Booking> findByFlight_Id(
             Long flightId,
             Pageable pageable

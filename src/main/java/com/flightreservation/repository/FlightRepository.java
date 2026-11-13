@@ -37,4 +37,10 @@ public interface FlightRepository  extends JpaRepository<Flight,Long> {
             String flightNumber,
             ZonedDateTime departureDateTime
     );
+
+    boolean existsByFlightNumberAndDepartureDateTimeAndIdNot(
+            String flightNumber,
+            ZonedDateTime departureDateTime,
+            Long id
+    );
 }

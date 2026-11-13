@@ -71,12 +71,13 @@ public class FlightMapper {
                 .build();
     }
 
-    public Flight toEntity(CreateFlightRequestDTO dto){
+    public Flight toEntity(CreateFlightRequestDTO dto, String flightNumber,
+                           String airline, String from, String to) {
         return Flight.builder()
-                .flightNumber(dto.getFlightNumber())
-                .airline(dto.getAirline())
-                .departureAirportCode(dto.getDepartureAirportCode())
-                .arrivalAirportCode(dto.getArrivalAirportCode())
+                .flightNumber(flightNumber)
+                .airline(airline)
+                .departureAirportCode(from)
+                .arrivalAirportCode(to)
                 .departureDateTime(dto.getDepartureDateTime())
                 .arrivalDateTime(dto.getArrivalDateTime())
                 .basePrice(dto.getBasePrice())

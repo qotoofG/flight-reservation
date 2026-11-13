@@ -2,10 +2,7 @@ package com.flightreservation.entity;
 
 import com.flightreservation.enums.FlightStatus;
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -29,7 +26,7 @@ public class Flight {
 
 
     @NotBlank
-    @Column(nullable = false)
+    @Column(nullable = false, updatable = false)
     private String flightNumber;
 
     @Setter
@@ -67,7 +64,7 @@ public class Flight {
 
 
     @Positive
-    @Column(nullable = false)
+    @Column(nullable = false, updatable = false)
     private int capacity;
 
     @Setter
@@ -75,6 +72,8 @@ public class Flight {
     @Column(name = "flight_status",nullable = false)
     private FlightStatus flightStatus;
 
+    @Column(nullable = false)
+    @Min(0)
     private int availableSeats;
 
     @CreationTimestamp
