@@ -43,4 +43,15 @@ public interface FlightRepository  extends JpaRepository<Flight,Long> {
             ZonedDateTime departureDateTime,
             Long id
     );
+
+    @Query("""
+            SELECT f
+            FROM Flight f
+            WHERE f.arrivalDateTime < :currentTime
+            AND f.flightStatus NOT IN :status
+            """)
+    List<Flight> findByArrivalDateTimeBeforeAndFlightStatusNotIn(
+            @Param("currentTime") ZonedDateTime currentTime,
+            @Param("status") List<FlightStatus> status
+    );
 }

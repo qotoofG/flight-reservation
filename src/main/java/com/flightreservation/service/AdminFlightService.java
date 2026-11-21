@@ -150,10 +150,13 @@ public class AdminFlightService {
         Flight flight = repo.findById(flightId).orElseThrow(
                 () -> new ResourceNotFoundException("Flight not found with id " + flightId)
         );
-        if(bookingRepo.existsByFlight_Id(flightId)){
-            throw new ConflictException("Cannot delete a flight that has existing bookings.");
+        if (bookingRepo.existsByFlight_IdAndBookingStatusNot(
+                flightId, BookingStatus.CANCELLED)) {
+            throw new ConflictException(
+                    "Cannot delete a flight that has active bookings."
+            );
         }
-        repo.deleteById(flightId);
+        repo.delete(flight);
         return new DeleteFlightResponseDTO(flightId, "Flight has been deleted");
     }
 
