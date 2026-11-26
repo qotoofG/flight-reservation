@@ -13,12 +13,16 @@ import java.time.Instant;
 @ToString(exclude = {"code","booking"})
 public class BookingVerification {
 
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
     @Column(nullable = false, length = 6)
     private String code;
+
+    @Column(nullable = false)
+    private int failedAttempts = 0;
 
     @CreationTimestamp
     @Column(nullable = false,updatable = false)
@@ -40,6 +44,14 @@ public class BookingVerification {
 
     public void markVerified(){
         this.verifiedAt = Instant.now();
+    }
+
+    public void incrementFailedAttempts() {
+        this.failedAttempts++;
+    }
+
+    public boolean hasReachedMaxAttempts(int maxAttempts) {
+        return failedAttempts >= maxAttempts;
     }
 
     @Builder

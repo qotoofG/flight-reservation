@@ -1,5 +1,6 @@
 package com.flightreservation.service;
 
+import com.flightreservation.config.BookingProperties;
 import com.flightreservation.dto.response.FlightDetailsResponseDTO;
 import com.flightreservation.exception.customexceptions.FlightNotFoundException;
 import com.flightreservation.util.AirportTimeZones;
@@ -20,7 +21,6 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 @RequiredArgsConstructor
@@ -28,6 +28,7 @@ import java.util.Set;
 public class FlightService {
     private final FlightRepository repo;
     private final FlightMapper mapper;
+    private final BookingProperties bookingProperties;
     private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("basePrice", "departureDateTime");
 
     private void validateSort(Pageable pageable) {
@@ -42,30 +43,30 @@ public class FlightService {
     @Transactional(readOnly = true)
     public PageResponseDTO<FlightSummaryResponseDTO> searchFlights(String from, String to, LocalDate date, Pageable pageable){
 
-        // 1. Normalize airport codes
         String cleanedTo = to.strip().toUpperCase();
         String cleanedFrom = from.strip().toUpperCase();
 
-        // 2. Validate route
         if(cleanedTo.equals(cleanedFrom)){
             throw new IllegalArgumentException("Departure and arrival airports must be different.");
         }
 
         validateSort(pageable);
 
-        // 3. Get departure airport timezone
+        // Get departure airport timezone
         ZoneId departureZone = AirportTimeZones.forAirport(cleanedFrom);
 
-        // 4. Calculate date boundaries
+        // Calculate date boundaries
         ZonedDateTime start = date.atStartOfDay(departureZone);
         ZonedDateTime end = date.plusDays(1).atStartOfDay(departureZone);
+        ZonedDateTime bookingCutoff = ZonedDateTime.now(departureZone)
+                .plusMinutes(bookingProperties.cutoffMinutes());
 
-        // 5. Retrieve matching flights
         Page<Flight> flights = repo.searchAvailableFlights(
                 cleanedFrom,
                 cleanedTo,
                 start,
                 end,
+                bookingCutoff,
                 List.of(FlightStatus.SCHEDULED, FlightStatus.DELAYED),
                 1,
                 pageable

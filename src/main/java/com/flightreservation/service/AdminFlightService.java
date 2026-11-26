@@ -8,6 +8,8 @@ import com.flightreservation.entity.Flight;
 import com.flightreservation.enums.BookingStatus;
 import com.flightreservation.enums.FlightStatus;
 import com.flightreservation.exception.customexceptions.ConflictException;
+import com.flightreservation.exception.customexceptions.FlightDeletionNotAllowedException;
+import com.flightreservation.exception.customexceptions.FlightNotFoundException;
 import com.flightreservation.exception.customexceptions.ResourceNotFoundException;
 import com.flightreservation.mapper.BookingMapper;
 import com.flightreservation.mapper.FlightMapper;
@@ -75,8 +77,8 @@ public class AdminFlightService {
 
     @Transactional
     public FlightResponseDTO updateFlight(Long flightId, UpdateFlightRequestDTO request){
-        Flight flight = repo.findById(flightId).orElseThrow(
-                () -> new ResourceNotFoundException("Flight not found with id " + flightId)
+        Flight flight = repo.findByIdForUpdate(flightId).orElseThrow(
+                () -> new FlightNotFoundException(flightId)
         );
 
         if (flight.getFlightStatus() == FlightStatus.CANCELLED
@@ -147,14 +149,12 @@ public class AdminFlightService {
 
     @Transactional
     public DeleteFlightResponseDTO deleteFlight(Long flightId){
-        Flight flight = repo.findById(flightId).orElseThrow(
-                () -> new ResourceNotFoundException("Flight not found with id " + flightId)
+        Flight flight = repo.findByIdForUpdate(flightId).orElseThrow(
+                () -> new FlightNotFoundException(flightId)
         );
         if (bookingRepo.existsByFlight_IdAndBookingStatusNot(
                 flightId, BookingStatus.CANCELLED)) {
-            throw new ConflictException(
-                    "Cannot delete a flight that has active bookings."
-            );
+            throw new FlightDeletionNotAllowedException();
         }
         repo.delete(flight);
         return new DeleteFlightResponseDTO(flightId, "Flight has been deleted");
@@ -166,7 +166,7 @@ public class AdminFlightService {
 
         if (flightId != null){
            if(!repo.existsById(flightId)) {
-               throw new ResourceNotFoundException("Flight not found with id " + flightId);
+               throw new FlightNotFoundException(flightId);
            }
             if (bookingStatus != null){
                 bookings = bookingRepo.findByFlight_IdAndBookingStatus(

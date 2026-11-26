@@ -59,9 +59,14 @@ public class GlobalExceptionHandler {
         return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
     }
 
+    @ExceptionHandler(MaxVerificationAttemptsExceededException.class)
+    public ResponseEntity<ErrorResponseDTO> handleMaxVerificationAttemptsExceeded(MaxVerificationAttemptsExceededException ex){
+        return buildResponse(HttpStatus.CONFLICT, ex.getMessage());
+    }
+
     @ExceptionHandler(ExpiredVerificationCodeException.class)
     public ResponseEntity<ErrorResponseDTO> handleExpiredVerificationCode(ExpiredVerificationCodeException ex){
-        return buildResponse(HttpStatus.BAD_REQUEST, ex.getMessage());
+        return buildResponse(HttpStatus.GONE, ex.getMessage());
     }
 
     @ExceptionHandler(InvalidBookingAccessException.class)

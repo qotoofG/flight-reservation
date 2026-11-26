@@ -96,6 +96,26 @@ public class Flight {
         this.flightStatus = FlightStatus.SCHEDULED;
     }
 
+    public void holdSeats(int numberOfSeats){
+        if (numberOfSeats <= 0) {
+            throw new IllegalArgumentException("Number of seats must be positive");
+        }
+        if (numberOfSeats > this.availableSeats) {
+            throw new IllegalStateException("Not enough available seats");
+        }
+        this.availableSeats -= numberOfSeats;
+    }
+
+    public void releaseSeats(int numberOfSeats) {
+        if (numberOfSeats <= 0) {
+            throw new IllegalArgumentException("Number of seats must be positive");
+        }
+        if (this.availableSeats + numberOfSeats > this.capacity) {
+            throw new IllegalStateException("Cannot release more seats than the flight capacity");
+        }
+        this.availableSeats += numberOfSeats;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

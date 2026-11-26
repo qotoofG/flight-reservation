@@ -30,5 +30,6 @@ public class StartBookingRequestDTO {
     private String contactPhoneNumber;
 
     @NotEmpty
+    @Size(max = 10, message = "A booking cannot have more than 10 passengers")
     private List<@Valid PassengerRequestDTO> passengers;
 }

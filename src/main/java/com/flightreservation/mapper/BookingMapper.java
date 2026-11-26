@@ -2,7 +2,9 @@ package com.flightreservation.mapper;
 
 import com.flightreservation.dto.response.BookingResponseDTO;
 import com.flightreservation.dto.response.PassengerResponseDTO;
+import com.flightreservation.dto.response.StartBookingResponseDTO;
 import com.flightreservation.entity.Booking;
+import com.flightreservation.entity.BookingVerification;
 import com.flightreservation.entity.Passenger;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -36,6 +38,17 @@ public class BookingMapper {
                 )
                 .flight(flightMapper.toFlightBooking(booking.getFlight()))
                 .build();
+    }
+
+    public StartBookingResponseDTO toStartBookingResponse(
+            Booking booking, BookingVerification verification) {
+
+        return new StartBookingResponseDTO(
+                booking.getBookingReference(),
+                booking.getBookingStatus(),
+                verification.getExpiresAt(),
+                "Booking created successfully. Please verify your booking."
+        );
     }
 
 

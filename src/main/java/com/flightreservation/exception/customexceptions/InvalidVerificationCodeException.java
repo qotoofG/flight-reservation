@@ -2,6 +2,6 @@ package com.flightreservation.exception.customexceptions;
 
 public class InvalidVerificationCodeException extends RuntimeException{
     public InvalidVerificationCodeException (){
-        super("Invalid verification code");
+        super("The verification code is incorrect. Please try again.");
     }
 }

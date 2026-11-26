@@ -2,14 +2,18 @@ package com.flightreservation.repository;
 
 import com.flightreservation.entity.Booking;
 import com.flightreservation.enums.BookingStatus;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.List;
 import java.util.Optional;
 
 public interface BookingRepository extends JpaRepository<Booking,Long> {
@@ -108,5 +112,40 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
             @Param("bookingStatus") String bookingStatus,
             Pageable pageable
     );
+
+    @Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM Booking b
+    JOIN b.passengers p
+    WHERE b.flight.id = :flightId
+    AND UPPER(p.passportNumber) = UPPER(:passportNumber)
+    AND b.bookingStatus <> :excludedStatus
+""")
+    boolean existsPassengerOnFlight(
+            @Param("flightId") Long flightId,
+            @Param("passportNumber") String passportNumber,
+            @Param("excludedStatus") BookingStatus excludedStatus
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.bookingReference = :reference")
+    Optional<Booking> findByBookingReferenceForUpdate(
+            @Param("reference") String reference
+    );
+
+    @Query("""
+        SELECT v.booking.id
+        FROM BookingVerification v
+        WHERE v.booking.bookingStatus = :status
+        AND v.expiresAt <= :currentTime
+        """)
+    List<Long> findExpiredPendingBookingIds(
+            @Param("status") BookingStatus status,
+            @Param("currentTime") Instant currentTime
+    );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT b FROM Booking b WHERE b.id = :id")
+    Optional<Booking> findByIdForUpdate(@Param("id") Long id);
 
 }
