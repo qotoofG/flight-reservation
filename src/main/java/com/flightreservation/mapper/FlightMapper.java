@@ -8,10 +8,12 @@ import com.flightreservation.dto.response.FlightSummaryResponseDTO;
 import com.flightreservation.entity.Flight;
 import org.springframework.stereotype.Component;
 
+import java.math.BigDecimal;
+
 @Component
 public class FlightMapper {
 
-    public FlightSummaryResponseDTO toFlightSummary(Flight flight){
+    public FlightSummaryResponseDTO toFlightSummary(Flight flight, BigDecimal effectiveBasePrice){
         return FlightSummaryResponseDTO.builder()
                 .flightId(flight.getId())
                 .flightNumber(flight.getFlightNumber())
@@ -20,13 +22,13 @@ public class FlightMapper {
                 .arrivalAirportCode(flight.getArrivalAirportCode())
                 .departureDateTime(flight.getDepartureDateTime())
                 .arrivalDateTime(flight.getArrivalDateTime())
-                .basePrice(flight.getBasePrice())
+                .effectiveBasePrice(effectiveBasePrice)
                 .availableSeats(flight.getAvailableSeats())
                 .flightStatus(flight.getFlightStatus())
                 .build();
     }
 
-    public FlightDetailsResponseDTO toFlightDetails(Flight flight){
+    public FlightDetailsResponseDTO toFlightDetails(Flight flight, BigDecimal effectiveBasePrice){
         return FlightDetailsResponseDTO.builder()
                 .flightId(flight.getId())
                 .flightNumber(flight.getFlightNumber())
@@ -35,7 +37,7 @@ public class FlightMapper {
                 .arrivalAirportCode(flight.getArrivalAirportCode())
                 .departureDateTime(flight.getDepartureDateTime())
                 .arrivalDateTime(flight.getArrivalDateTime())
-                .basePrice(flight.getBasePrice())
+                .effectiveBasePrice(effectiveBasePrice)
                 .availableSeats(flight.getAvailableSeats())
                 .flightStatus(flight.getFlightStatus())
                 .capacity(flight.getCapacity())

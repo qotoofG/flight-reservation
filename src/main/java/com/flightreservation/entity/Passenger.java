@@ -1,10 +1,7 @@
 package com.flightreservation.entity;
 
 import jakarta.persistence.*;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Past;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.*;
 import lombok.*;
 
 import java.time.LocalDate;
@@ -31,8 +28,9 @@ public class Passenger {
 
     @Setter
     @NotBlank
-    @Size(max = 20)
-    @Column(nullable = false, length = 20)
+    @Size(min = 6, max = 10)
+    @Pattern(regexp = "^[a-zA-Z0-9]+$")
+    @Column(nullable = false, length = 10)
     private String passportNumber;
 
     @Setter

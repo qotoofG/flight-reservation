@@ -9,6 +9,8 @@ import java.time.LocalDate;
 @AllArgsConstructor
 public class PassengerResponseDTO {
 
+    private Long passengerId;
+
     private String firstName;
 
     private String lastName;

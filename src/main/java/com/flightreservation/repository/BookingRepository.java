@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -36,7 +37,7 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
             SELECT b
             FROM Booking b
             JOIN b.flight f
-            WHERE f.departureDateTime >= :start 
+            WHERE f.departureDateTime >= :start
             AND f.departureDateTime < :end
             """)
     Page<Booking>findBookingsByDepartureDateTimeRange(
@@ -56,6 +57,10 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
             Pageable pageable
     );
 
+    List<Booking> findByFlight_IdInAndBookingStatus(
+            Collection<Long> flightIds,
+            BookingStatus bookingStatus
+    );
     @Query(
             value = """
         SELECT b.*
@@ -147,5 +152,21 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT b FROM Booking b WHERE b.id = :id")
     Optional<Booking> findByIdForUpdate(@Param("id") Long id);
+
+    @Query("""
+    SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
+    FROM Booking b
+    JOIN b.passengers p
+    WHERE b.flight.id = :flightId
+    AND b.id <> :bookingId
+    AND UPPER(p.passportNumber) = UPPER(:passportNumber)
+    AND b.bookingStatus <> :excludedStatus
+""")
+    boolean existsPassengerOnFlightInOtherBooking(
+            @Param("flightId") Long flightId,
+            @Param("passportNumber") String passportNumber,
+            @Param("excludedStatus") BookingStatus excludedStatus,
+            @Param("bookingId") Long bookingId
+    );
 
 }

@@ -18,6 +18,10 @@ public record BookingProperties(
 
         @NotNull
         @Min(1)
-        Integer maxVerificationAttempts
+        Integer maxVerificationAttempts,
+
+        @NotNull
+        @Min(1)
+        Integer refundWindowHours
 ) {
 }

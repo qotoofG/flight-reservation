@@ -19,7 +19,7 @@ public class FlightSummaryResponseDTO {
     private String arrivalAirportCode;
     private ZonedDateTime departureDateTime;
     private ZonedDateTime arrivalDateTime;
-    private BigDecimal basePrice;
+    private BigDecimal effectiveBasePrice;
     private int availableSeats;
     private FlightStatus flightStatus;
 }

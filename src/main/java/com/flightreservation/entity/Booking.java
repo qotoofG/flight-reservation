@@ -93,6 +93,10 @@ public class Booking {
         this.bookingStatus = BookingStatus.CONFIRMED;
     }
 
+    public void complete(){
+        this.bookingStatus = BookingStatus.COMPLETED;
+    }
+
     public void addPassenger(Passenger passenger) {
         this.passengers.add(passenger);
     }

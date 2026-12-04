@@ -1,10 +1,10 @@
 package com.flightreservation.service;
 
 import com.flightreservation.config.BookingProperties;
-import com.flightreservation.dto.request.PassengerRequestDTO;
-import com.flightreservation.dto.request.StartBookingRequestDTO;
-import com.flightreservation.dto.request.VerifyBookingRequestDTO;
+import com.flightreservation.config.PricingProperties;
+import com.flightreservation.dto.request.*;
 import com.flightreservation.dto.response.BookingResponseDTO;
+import com.flightreservation.dto.response.CancelBookingResponseDTO;
 import com.flightreservation.dto.response.StartBookingResponseDTO;
 import com.flightreservation.entity.Booking;
 import com.flightreservation.entity.BookingVerification;
@@ -12,6 +12,7 @@ import com.flightreservation.entity.Flight;
 import com.flightreservation.entity.Passenger;
 import com.flightreservation.enums.BookingStatus;
 import com.flightreservation.enums.FlightStatus;
+import com.flightreservation.event.VerificationCodeRequestedEvent;
 import com.flightreservation.exception.customexceptions.*;
 import com.flightreservation.mapper.BookingMapper;
 import com.flightreservation.repository.BookingRepository;
@@ -20,6 +21,7 @@ import com.flightreservation.repository.FlightRepository;
 import com.flightreservation.util.BookingUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,10 +30,9 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.*;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -44,6 +45,7 @@ public class BookingService {
     private final BookingUtils bookingUtils;
     private final PricingService pricingService;
     private final BookingProperties bookingProperties;
+    private final ApplicationEventPublisher eventPublisher;
 
     private String generateUniqueBookingReference() {
         String reference;
@@ -59,10 +61,29 @@ public class BookingService {
         return value.strip().toUpperCase(Locale.ROOT);
     }
 
-    private void cancelBookingAndReleaseSeats(Booking booking){
-        if (booking.getBookingStatus() != BookingStatus.PENDING_VERIFICATION) {
-            return;
+    private Booking loadBookingForCustomer(String bookingReference, String lastName, boolean forUpdate) {
+        String reference = normalize(bookingReference);
+
+        Booking booking = (forUpdate
+               ? bookingRepository.findByBookingReferenceForUpdate(reference)
+               : bookingRepository.findByBookingReference(reference))
+                .orElseThrow(InvalidBookingAccessException::new);
+
+        boolean passengerFound = booking.getPassengers().stream()
+                .anyMatch(passenger -> passenger.getLastName().equalsIgnoreCase(lastName.strip()));
+
+        if (!passengerFound) {
+            throw new InvalidBookingAccessException();
         }
+        return booking;
+    }
+
+    private void cancelBookingAndReleaseSeats(Booking booking){
+
+        if (booking.getBookingStatus() == BookingStatus.CANCELLED) {
+           return;
+        }
+
         Flight flight = flightRepository.findByIdForUpdate(booking.getFlight().getId()).orElseThrow(
                 () -> new FlightNotFoundException(booking.getFlight().getId())
         );
@@ -132,10 +153,8 @@ public class BookingService {
 
         flight.holdSeats(passengerCount);
 
-        String bookingReference = generateUniqueBookingReference();
-
         Booking booking = Booking.builder()
-                .bookingReference(bookingReference)
+                .bookingReference(generateUniqueBookingReference())
                 .contactEmail(contactEmail)
                 .contactPhoneNumber(request.getContactPhoneNumber())
                 .totalPrice(totalPrice)
@@ -162,7 +181,16 @@ public class BookingService {
 
         bookingVerificationRepository.save(verification);
 
-        return bookingMapper.toStartBookingResponse(savedBooking, verification);
+        eventPublisher.publishEvent(
+                new VerificationCodeRequestedEvent(
+                        savedBooking.getContactEmail(),
+                        savedBooking.getBookingReference(),
+                        verification.getCode(),
+                        bookingProperties.verificationValidityMinutes()
+                )
+        );
+
+        return bookingMapper.toStartBookingResponse(savedBooking,verification);
     }
 
     @Transactional(noRollbackFor = {
@@ -189,6 +217,7 @@ public class BookingService {
             throw new ExpiredVerificationCodeException();
         }
         String submittedCode = request.getCode().strip();
+
         boolean codeMatches = MessageDigest.isEqual(
                 submittedCode.getBytes(StandardCharsets.UTF_8),
                 bookingVerification.getCode().getBytes(StandardCharsets.UTF_8)
@@ -213,6 +242,156 @@ public class BookingService {
         }
         bookingVerification.markVerified();
         booking.confirm();
+
+        return bookingMapper.toCustomerBookingResponse(booking);
+    }
+
+    @Transactional
+    public CancelBookingResponseDTO cancelBooking(String bookingReference, String lastName){
+
+        Booking booking = loadBookingForCustomer(bookingReference, lastName, true);
+
+        if (booking.getBookingStatus() == BookingStatus.CANCELLED) {
+            throw new ConflictException("Booking is already cancelled.");
+        }
+
+        Flight flight = booking.getFlight();
+        if(flight.getFlightStatus() == FlightStatus.COMPLETED
+           || !flight.getDepartureDateTime().toInstant().isAfter(Instant.now())){
+            throw new ConflictException("This flight has already departed, so the booking can no longer be cancelled.");
+        }
+
+        boolean wasConfirmed = booking.getBookingStatus() == BookingStatus.CONFIRMED;
+        boolean withinRefundWindow = !booking.getCreatedAt()
+                .isBefore(Instant.now().minus(bookingProperties.refundWindowHours(), ChronoUnit.HOURS));
+        boolean refundEligible = wasConfirmed && withinRefundWindow;
+
+        cancelBookingAndReleaseSeats(booking);
+
+        String message;
+        if (!wasConfirmed) {
+            message = "Booking cancelled.";
+        } else if (refundEligible) {
+            message = "Booking cancelled. Eligible for a refund.";
+        } else {
+            message = "Booking cancelled. Not eligible for a refund.";
+        }
+
+        return new CancelBookingResponseDTO(
+                refundEligible,
+                booking.getBookingReference(),
+                booking.getBookingStatus(),
+                message
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public BookingResponseDTO getBooking(String bookingReference, String lastName){
+
+        Booking booking = loadBookingForCustomer(bookingReference, lastName, false);
+
+        return bookingMapper.toCustomerBookingResponse(booking);
+    }
+
+    @Transactional
+    public BookingResponseDTO updateBooking(String bookingReference, String lastName, UpdateBookingRequestDTO request){
+
+        Booking booking = loadBookingForCustomer(bookingReference, lastName, true);
+
+
+        if(booking.getBookingStatus() != BookingStatus.CONFIRMED){
+            throw new IllegalArgumentException("Updates are only allowed for confirmed bookings.");
+        }
+
+        if (!booking.getFlight().getDepartureDateTime().toInstant().isAfter(Instant.now())) {
+            throw new ConflictException("This flight has already departed, so the booking can no longer be updated.");
+        }
+
+        if (request.getPassengers() == null
+                && request.getContactEmail() == null
+                && request.getContactPhoneNumber() == null) {
+            throw new IllegalArgumentException("At least one field must be provided for update.");
+        }
+
+        Map<Long, Passenger> passengersById = booking.getPassengers().stream()
+                .collect(Collectors.toMap(Passenger::getId, Function.identity()));
+        Map<Long, String> newPassports = new HashMap<>();
+
+        if(request.getPassengers() != null){
+            Set<Long> seenIds = new HashSet<>();
+
+            for (PassengerUpdateDTO update : request.getPassengers()){
+
+                if(!seenIds.add(update.getPassengerId())){
+                    throw new IllegalArgumentException("Duplicate passenger ID in update request.");
+                }
+                if (!passengersById.containsKey(update.getPassengerId())) {
+                    throw new IllegalArgumentException("Passenger does not belong to this booking.");
+                }
+                if (update.getFirstName() == null
+                        && update.getLastName() == null
+                        && update.getDateOfBirth() == null
+                        && update.getPassportNumber() == null) {
+                    throw new IllegalArgumentException("At least one passenger field must be provided.");
+                }
+
+                if (update.getPassportNumber() != null) {
+                    newPassports.put(update.getPassengerId(), normalize(update.getPassportNumber()));
+                }
+            }
+        }
+        if (!newPassports.isEmpty()) {
+            Set<String> finalPassports = new HashSet<>();
+            for (Passenger passenger : booking.getPassengers()) {
+                String passport = newPassports.getOrDefault(
+                        passenger.getId(), normalize(passenger.getPassportNumber()));
+                if (!finalPassports.add(passport)) {
+                    throw new IllegalArgumentException("The same passport number cannot appear twice in one booking.");
+                }
+            }
+
+            Flight flight = flightRepository.findByIdForUpdate(booking.getFlight().getId()).orElseThrow(
+                    () -> new FlightNotFoundException(booking.getFlight().getId())
+            );
+
+            for (Map.Entry<Long, String> entry : newPassports.entrySet()) {
+                Passenger passenger = passengersById.get(entry.getKey());
+                boolean changed = !entry.getValue().equals(normalize(passenger.getPassportNumber()));
+
+                if (changed && bookingRepository.existsPassengerOnFlightInOtherBooking(
+                        flight.getId(), entry.getValue(), BookingStatus.CANCELLED, booking.getId())) {
+                    throw new ConflictException("This passenger is already booked on this flight.");
+                }
+            }
+        }
+        if (request.getPassengers() != null){
+            for (PassengerUpdateDTO passengerUpdate : request.getPassengers()){
+                Passenger passenger = passengersById.get(passengerUpdate.getPassengerId());
+
+                if (passengerUpdate.getFirstName() != null) {
+                    passenger.setFirstName(passengerUpdate.getFirstName().strip());
+                }
+
+                if (passengerUpdate.getLastName() != null) {
+                    passenger.setLastName(passengerUpdate.getLastName().strip());
+                }
+
+                if (passengerUpdate.getDateOfBirth() != null) {
+                    passenger.setDateOfBirth(passengerUpdate.getDateOfBirth());
+                }
+                if (passengerUpdate.getPassportNumber() != null){
+                    passenger.setPassportNumber(newPassports.get(passengerUpdate.getPassengerId()));
+                }
+            }
+        }
+
+        if(request.getContactEmail() != null){
+            booking.setContactEmail(request.getContactEmail().strip().toLowerCase(Locale.ROOT));
+        }
+
+        if(request.getContactPhoneNumber() != null){
+            booking.setContactPhoneNumber(request.getContactPhoneNumber().strip());
+        }
 
         return bookingMapper.toBookingResponse(booking);
     }

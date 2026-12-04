@@ -17,10 +17,12 @@ import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Locale;
 import java.util.Set;
 
 @RequiredArgsConstructor
@@ -29,13 +31,14 @@ public class FlightService {
     private final FlightRepository repo;
     private final FlightMapper mapper;
     private final BookingProperties bookingProperties;
-    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("basePrice", "departureDateTime");
+    private final PricingService pricingService;
+    private static final Set<String> ALLOWED_SORT_FIELDS = Set.of("departureDateTime");
 
     private void validateSort(Pageable pageable) {
         for (Sort.Order order : pageable.getSort()) {
             if (!ALLOWED_SORT_FIELDS.contains(order.getProperty())) {
                 throw new IllegalArgumentException(
-                        "Sorting is only allowed by: basePrice, departureDateTime");
+                        "Sorting is only allowed by: departureDateTime");
             }
         }
     }
@@ -43,8 +46,8 @@ public class FlightService {
     @Transactional(readOnly = true)
     public PageResponseDTO<FlightSummaryResponseDTO> searchFlights(String from, String to, LocalDate date, Pageable pageable){
 
-        String cleanedTo = to.strip().toUpperCase();
-        String cleanedFrom = from.strip().toUpperCase();
+        String cleanedTo = to.strip().toUpperCase(Locale.ROOT);
+        String cleanedFrom = from.strip().toUpperCase(Locale.ROOT);
 
         if(cleanedTo.equals(cleanedFrom)){
             throw new IllegalArgumentException("Departure and arrival airports must be different.");
@@ -72,7 +75,10 @@ public class FlightService {
                 pageable
         );
         Page<FlightSummaryResponseDTO> flightDTOs =
-                flights.map(mapper::toFlightSummary);
+                flights.map(flight -> mapper.toFlightSummary(
+                        flight,
+                        pricingService.calculateEffectiveBasePrice(flight)
+                ));
 
         return PageResponseDTO.<FlightSummaryResponseDTO>builder()
                 .content(flightDTOs.getContent())
@@ -88,6 +94,8 @@ public class FlightService {
         Flight flight = repo.findById(flightId).orElseThrow(
                 () -> new FlightNotFoundException(flightId)
         );
-         return mapper.toFlightDetails(flight);
+        BigDecimal effectiveBasePrice =
+                pricingService.calculateEffectiveBasePrice(flight);
+         return mapper.toFlightDetails(flight,effectiveBasePrice);
     }
 }
