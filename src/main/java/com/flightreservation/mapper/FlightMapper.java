@@ -53,6 +53,7 @@ public class FlightMapper {
                 .arrivalAirportCode(flight.getArrivalAirportCode())
                 .departureDateTime(flight.getDepartureDateTime())
                 .arrivalDateTime(flight.getArrivalDateTime())
+                .flightStatus(flight.getFlightStatus())
                 .build();
     }
 
