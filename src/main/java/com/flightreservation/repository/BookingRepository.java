@@ -61,6 +61,20 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
             Collection<Long> flightIds,
             BookingStatus bookingStatus
     );
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+        SELECT b
+        FROM Booking b
+        WHERE b.flight.id = :flightId
+        AND b.bookingStatus IN :statuses
+        ORDER BY b.id
+        """)
+    List<Booking> findActiveBookingsForFlight(
+            @Param("flightId") Long flightId,
+            @Param("statuses") Collection<BookingStatus> statuses
+    );
+
     @Query(
             value = """
         SELECT b.*

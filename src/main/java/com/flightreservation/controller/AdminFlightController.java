@@ -39,6 +39,13 @@ public class AdminFlightController {
         DeleteFlightResponseDTO response = service.deleteFlight(flightId);
         return ResponseEntity.ok(response);
     }
+
+    @PostMapping("/flights/{flightId}/cancel")
+    public ResponseEntity<CancelFlightResponseDTO>cancelFlight(@PathVariable Long flightId){
+        CancelFlightResponseDTO response = service.cancelFlight(flightId);
+        return ResponseEntity.ok(response);
+    }
+
     @GetMapping("/bookings")
     public ResponseEntity<PageResponseDTO<BookingResponseDTO>> viewBookings(
             @RequestParam(required = false) Long flightId,

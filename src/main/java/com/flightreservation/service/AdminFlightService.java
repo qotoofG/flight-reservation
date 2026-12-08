@@ -10,7 +10,6 @@ import com.flightreservation.enums.FlightStatus;
 import com.flightreservation.exception.customexceptions.ConflictException;
 import com.flightreservation.exception.customexceptions.FlightDeletionNotAllowedException;
 import com.flightreservation.exception.customexceptions.FlightNotFoundException;
-import com.flightreservation.exception.customexceptions.ResourceNotFoundException;
 import com.flightreservation.mapper.BookingMapper;
 import com.flightreservation.mapper.FlightMapper;
 import com.flightreservation.repository.BookingRepository;
@@ -25,6 +24,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
+import java.util.List;
 
 @Service
 @RequiredArgsConstructor
@@ -158,6 +158,46 @@ public class AdminFlightService {
         }
         repo.delete(flight);
         return new DeleteFlightResponseDTO(flightId, "Flight has been deleted");
+    }
+
+    @Transactional
+    public CancelFlightResponseDTO cancelFlight(Long flightId){
+        Flight flight = repo.findByIdForUpdate(flightId)
+                .orElseThrow(() -> new FlightNotFoundException(flightId));
+
+        if (flight.getFlightStatus() == FlightStatus.CANCELLED) {
+            throw new ConflictException("Flight is already cancelled");
+        }
+
+        if (flight.getFlightStatus() == FlightStatus.COMPLETED) {
+            throw new ConflictException("Completed flights cannot be cancelled");
+        }
+
+        if (!flight.getDepartureDateTime().toInstant().isAfter(Instant.now())) {
+            throw new ConflictException("Departed flights cannot be cancelled");
+        }
+
+        List<Booking> activeBookings = bookingRepo.findActiveBookingsForFlight(
+                flightId,
+                List.of(
+                        BookingStatus.PENDING_VERIFICATION,
+                        BookingStatus.CONFIRMED
+                )
+        );
+
+        for (Booking booking : activeBookings) {
+            booking.cancel();
+        }
+
+        flight.setFlightStatus(FlightStatus.CANCELLED);
+
+        return CancelFlightResponseDTO.builder()
+                .flightId(flight.getId())
+                .flightStatus(flight.getFlightStatus())
+                .cancelledBookings(activeBookings.size())
+                .message("Flight cancelled successfully. All active bookings have been cancelled. Refund processing is not available in V1.")
+                .build();
+
     }
 
     @Transactional(readOnly = true)
