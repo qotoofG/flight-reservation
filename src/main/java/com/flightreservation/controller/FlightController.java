@@ -26,7 +26,7 @@ public class FlightController {
            @RequestParam @Pattern(regexp = "^[A-Za-z]{3}$", message = "must be a 3-letter airport code") String from,
            @RequestParam @Pattern(regexp = "^[A-Za-z]{3}$", message = "must be a 3-letter airport code") String to,
            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @FutureOrPresent LocalDate date,
-           @PageableDefault(size = 20, sort = {"basePrice","departureDateTime"}) Pageable  pageable
+           @PageableDefault(size = 20, sort = {"departureDateTime"}) Pageable  pageable
     ){
         PageResponseDTO<FlightSummaryResponseDTO> flights = service.searchFlights(from,to,date,pageable);
         return ResponseEntity.ok(flights);
