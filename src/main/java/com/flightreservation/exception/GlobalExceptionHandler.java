@@ -71,7 +71,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(InvalidBookingAccessException.class)
     public ResponseEntity<ErrorResponseDTO> handleInvalidBookingAccess(InvalidBookingAccessException ex){
-        return buildResponse(HttpStatus.FORBIDDEN, ex.getMessage());
+        return buildResponse(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
