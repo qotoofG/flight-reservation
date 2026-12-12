@@ -300,7 +300,7 @@ public class BookingService {
 
 
         if(booking.getBookingStatus() != BookingStatus.CONFIRMED){
-            throw new IllegalArgumentException("Updates are only allowed for confirmed bookings.");
+            throw new ConflictException("Updates are only allowed for confirmed bookings.");
         }
 
         if (!booking.getFlight().getDepartureDateTime().toInstant().isAfter(Instant.now())) {
@@ -393,7 +393,7 @@ public class BookingService {
             booking.setContactPhoneNumber(request.getContactPhoneNumber().strip());
         }
 
-        return bookingMapper.toBookingResponse(booking);
+        return bookingMapper.toCustomerBookingResponse(booking);
     }
 
 }
