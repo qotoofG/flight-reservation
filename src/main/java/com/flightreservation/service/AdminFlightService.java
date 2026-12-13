@@ -16,6 +16,7 @@ import com.flightreservation.repository.BookingRepository;
 import com.flightreservation.repository.FlightRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -202,37 +203,29 @@ public class AdminFlightService {
 
     @Transactional(readOnly = true)
     public PageResponseDTO<BookingResponseDTO> viewBookings(Long flightId, LocalDate date, BookingStatus bookingStatus, Pageable pageable){
-        Page<Booking> bookings;
 
-        if (flightId != null){
-           if(!repo.existsById(flightId)) {
-               throw new FlightNotFoundException(flightId);
-           }
-            if (bookingStatus != null){
-                bookings = bookingRepo.findByFlight_IdAndBookingStatus(
-                        flightId, bookingStatus, pageable
-                );
-            }else {
-                bookings = bookingRepo.findByFlight_Id(flightId, pageable);
-            }
-        }
-        else if (date != null){
-            bookings = bookingRepo.findBookingsByDepartureLocalDate(
-                    date,
-                    bookingStatus == null ? null : bookingStatus.name(),
-                    pageable
-            );
-        }
-        else if (bookingStatus != null){
-            bookings = bookingRepo.findByBookingStatus(
-                    bookingStatus, pageable
-            );
-        }
-        else {
+        if (flightId == null && date == null && bookingStatus == null) {
             throw new IllegalArgumentException(
                     "At least one search filter must be provided."
             );
         }
+
+        if (flightId != null && !repo.existsById(flightId)) {
+            throw new FlightNotFoundException(flightId);
+        }
+
+        Pageable pagination = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize()
+        );
+
+        Page<Booking> bookings = bookingRepo.findBookingsWithFilters(
+                flightId,
+                date,
+                bookingStatus == null ? null : bookingStatus.name(),
+                pagination
+        );
+
         Page<BookingResponseDTO> bookingDto = bookings.map(
                 bookingMapper::toBookingResponse
         );

@@ -75,62 +75,85 @@ public interface BookingRepository extends JpaRepository<Booking,Long> {
             @Param("statuses") Collection<BookingStatus> statuses
     );
 
+
     @Query(
             value = """
         SELECT b.*
         FROM booking b
         JOIN flight f ON b.flight_id = f.id
-        WHERE CAST(
-            f.departure_date_time AT TIME ZONE (
-                CASE f.departure_airport_code
-                    WHEN 'DFW' THEN 'America/Chicago'
-                    WHEN 'ORD' THEN 'America/Chicago'
-                    WHEN 'JFK' THEN 'America/New_York'
-                    WHEN 'ATL' THEN 'America/New_York'
-                    WHEN 'MIA' THEN 'America/New_York'
-                    WHEN 'DEN' THEN 'America/Denver'
-                    WHEN 'LAX' THEN 'America/Los_Angeles'
-                    WHEN 'SFO' THEN 'America/Los_Angeles'
-                    WHEN 'SEA' THEN 'America/Los_Angeles'
-                    WHEN 'LHR' THEN 'Europe/London'
-                    ELSE 'UTC'
-                END
-            ) AS DATE
-        ) = :date
-        AND (CAST(:bookingStatus AS VARCHAR) IS NULL
-            OR b.booking_status = CAST(:bookingStatus AS VARCHAR))
+        WHERE
+            (CAST(:flightId AS BIGINT) IS NULL
+                OR b.flight_id = :flightId)
+
+            AND (
+                CAST(:date AS DATE) IS NULL
+                OR CAST(
+                    f.departure_date_time AT TIME ZONE (
+                        CASE f.departure_airport_code
+                            WHEN 'DFW' THEN 'America/Chicago'
+                            WHEN 'ORD' THEN 'America/Chicago'
+                            WHEN 'JFK' THEN 'America/New_York'
+                            WHEN 'ATL' THEN 'America/New_York'
+                            WHEN 'MIA' THEN 'America/New_York'
+                            WHEN 'DEN' THEN 'America/Denver'
+                            WHEN 'LAX' THEN 'America/Los_Angeles'
+                            WHEN 'SFO' THEN 'America/Los_Angeles'
+                            WHEN 'SEA' THEN 'America/Los_Angeles'
+                            WHEN 'LHR' THEN 'Europe/London'
+                            ELSE 'UTC'
+                        END
+                    ) AS DATE
+                ) = :date
+            )
+
+            AND (
+                CAST(:bookingStatus AS VARCHAR) IS NULL
+                OR b.booking_status = CAST(:bookingStatus AS VARCHAR)
+            )
         """,
             countQuery = """
         SELECT COUNT(*)
         FROM booking b
         JOIN flight f ON b.flight_id = f.id
-        WHERE CAST(
-            f.departure_date_time AT TIME ZONE (
-                CASE f.departure_airport_code
-                    WHEN 'DFW' THEN 'America/Chicago'
-                    WHEN 'ORD' THEN 'America/Chicago'
-                    WHEN 'JFK' THEN 'America/New_York'
-                    WHEN 'ATL' THEN 'America/New_York'
-                    WHEN 'MIA' THEN 'America/New_York'
-                    WHEN 'DEN' THEN 'America/Denver'
-                    WHEN 'LAX' THEN 'America/Los_Angeles'
-                    WHEN 'SFO' THEN 'America/Los_Angeles'
-                    WHEN 'SEA' THEN 'America/Los_Angeles'
-                    WHEN 'LHR' THEN 'Europe/London'
-                    ELSE 'UTC'
-                END
-            ) AS DATE
-        ) = :date
-        AND (CAST(:bookingStatus AS VARCHAR) IS NULL
-            OR b.booking_status = CAST(:bookingStatus AS VARCHAR))
+        WHERE
+            (CAST(:flightId AS BIGINT) IS NULL
+                OR b.flight_id = :flightId)
+
+            AND (
+                CAST(:date AS DATE) IS NULL
+                OR CAST(
+                    f.departure_date_time AT TIME ZONE (
+                        CASE f.departure_airport_code
+                            WHEN 'DFW' THEN 'America/Chicago'
+                            WHEN 'ORD' THEN 'America/Chicago'
+                            WHEN 'JFK' THEN 'America/New_York'
+                            WHEN 'ATL' THEN 'America/New_York'
+                            WHEN 'MIA' THEN 'America/New_York'
+                            WHEN 'DEN' THEN 'America/Denver'
+                            WHEN 'LAX' THEN 'America/Los_Angeles'
+                            WHEN 'SFO' THEN 'America/Los_Angeles'
+                            WHEN 'SEA' THEN 'America/Los_Angeles'
+                            WHEN 'LHR' THEN 'Europe/London'
+                            ELSE 'UTC'
+                        END
+                    ) AS DATE
+                ) = :date
+            )
+
+            AND (
+                CAST(:bookingStatus AS VARCHAR) IS NULL
+                OR b.booking_status = CAST(:bookingStatus AS VARCHAR)
+            )
         """,
             nativeQuery = true
     )
-    Page<Booking> findBookingsByDepartureLocalDate(
+    Page<Booking> findBookingsWithFilters(
+            @Param("flightId") Long flightId,
             @Param("date") LocalDate date,
             @Param("bookingStatus") String bookingStatus,
             Pageable pageable
     );
+
 
     @Query("""
     SELECT CASE WHEN COUNT(p) > 0 THEN true ELSE false END
