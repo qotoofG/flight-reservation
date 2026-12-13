@@ -39,6 +39,10 @@ The project demonstrates backend development concepts including REST API design,
 - Retrieve bookings using flight, date, and booking-status filters.
 - Support pagination for administrative booking queries.
 
+### API Documentation
+- Interactive OpenAPI 3 documentation with Swagger UI, generated automatically from the controllers, request and response objects, and validation rules.
+- Basic Authentication support in Swagger UI for trying the administrative endpoints.
+
 ### Email Verification
 - Send booking verification codes using Gmail SMTP.
 - Process email notifications asynchronously after successful database transactions.
@@ -53,6 +57,7 @@ The project demonstrates backend development concepts including REST API design,
 - **Data validation:** Validate request data and passenger information.
 - **Time zone handling:** Account for airport-specific time zones when handling departure dates and flight schedules.
 - **Pagination:** Support paginated flight search and administrative booking retrieval.
+- **API documentation:** Generate OpenAPI 3 documentation and an interactive Swagger UI with springdoc, including a Basic Authentication scheme for the administrative endpoints.
 
 ## Technologies
 - Java 21
@@ -62,6 +67,7 @@ The project demonstrates backend development concepts including REST API design,
 - Spring Security
 - Spring Mail
 - Bean Validation
+- springdoc OpenAPI (Swagger UI)
 - Lombok
 - PostgreSQL
 - Maven
@@ -125,6 +131,12 @@ The application runs at:
 http://localhost:8080
 ```
 
+Interactive API documentation (Swagger UI) is available at:
+
+```text
+http://localhost:8080/swagger-ui/index.html
+```
+
 ## Configuration
 
 The application uses Spring Boot configuration profiles to separate development settings from other environments.
@@ -159,6 +171,22 @@ The API is organized into four main endpoint groups:
 - `/admin/bookings` - Retrieve and filter bookings (Admin).
 
 Administrative endpoints require HTTP Basic Authentication.
+
+For request and response details, see [API Documentation](#api-documentation).
+
+## API Documentation
+
+Interactive API documentation is generated automatically with springdoc-openapi and is available while the application is running:
+
+- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+- OpenAPI description (JSON): `http://localhost:8080/v3/api-docs`
+
+
+### Trying the Endpoints
+- Public endpoints (`/flights`, `/bookings`) can be tried directly with **Try it out**. No login is needed.
+- For administrative endpoints (`/admin/**`), click **Authorize**, enter the administrator email as the username and the administrator password, and then send requests.
+
+The documentation is generated from the controllers, request and response objects, and validation rules, so it stays consistent with the code. Swagger UI is used for exploring the API, and the Postman collection (see [Testing](#testing)) is used for automated testing.
 
 ## Business Rules
 
@@ -262,6 +290,7 @@ These tests require the application and PostgreSQL to be running.
 - Booking verification requires the booking reference and verification code.
 - Passport numbers are masked in booking responses.
 - Sensitive configuration values should not be committed to version control.
+- The OpenAPI specification and Swagger UI are publicly accessible in this version. Although administrative endpoints remain protected by HTTP Basic Authentication, the documentation exposes the API structure. For production deployments, access to API documentation should be reviewed and potentially restricted.
 
 Additional improvements are planned for future versions.
 
@@ -269,6 +298,9 @@ Additional improvements are planned for future versions.
 
 ```text
 flight-reservation/
+├── docs/
+│   └── images/
+│       └── swagger-ui.png
 ├── postman/
 │   ├── Flight-Reservation-API.postman_collection.json
 │   └── Flight-Reservation-Local.postman_environment.json
