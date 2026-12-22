@@ -14,22 +14,19 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @Slf4j
 public class VerificationEmailListener {
 
-    private final EmailService emailService;
+  private final EmailService emailService;
 
-    @Async
-    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
-    public void handleVerificationCodeRequested(VerificationCodeRequestedEvent event){
-        try {
-            emailService.sendBookingVerificationEmail(
-                    event.recipient(),
-                    event.bookingReference(),
-                    event.verificationCode(),
-                    event.validityMinutes()
-            );
-        } catch (Exception e) {
-            log.error("Failed to send verification email for booking {}",
-                    event.bookingReference(),
-                    e);
-        }
+  @Async
+  @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
+  public void handleVerificationCodeRequested(VerificationCodeRequestedEvent event) {
+    try {
+      emailService.sendBookingVerificationEmail(
+          event.recipient(),
+          event.bookingReference(),
+          event.verificationCode(),
+          event.validityMinutes());
+    } catch (Exception e) {
+      log.error("Failed to send verification email for booking {}", event.bookingReference(), e);
     }
+  }
 }

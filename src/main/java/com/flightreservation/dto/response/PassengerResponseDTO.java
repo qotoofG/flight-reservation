@@ -1,21 +1,20 @@
 package com.flightreservation.dto.response;
 
-
+import java.time.LocalDate;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
-import java.time.LocalDate;
 
 @Getter
 @AllArgsConstructor
 public class PassengerResponseDTO {
 
-    private Long passengerId;
+  private Long passengerId;
 
-    private String firstName;
+  private String firstName;
 
-    private String lastName;
+  private String lastName;
 
-    private LocalDate dateOfBirth;
+  private LocalDate dateOfBirth;
 
-    private String passportNumber;
+  private String passportNumber;
 }

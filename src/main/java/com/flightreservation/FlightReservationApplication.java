@@ -12,8 +12,7 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @ConfigurationPropertiesScan
 public class FlightReservationApplication {
 
-	public static void main(String[] args) {
-		SpringApplication.run(FlightReservationApplication.class, args);
-	}
-
+  public static void main(String[] args) {
+    SpringApplication.run(FlightReservationApplication.class, args);
+  }
 }

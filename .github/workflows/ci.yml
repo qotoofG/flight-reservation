@@ -44,5 +44,18 @@ jobs:
           java-version: '21'
           cache: maven
 
+      - name: Check code formatting
+        run: ./mvnw spotless:check
+
       - name: Build and test
         run: ./mvnw clean verify
+
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-reports
+          path: |
+            **/target/surefire-reports/*.xml
+            **/target/surefire-reports/*.txt
+          if-no-files-found: ignore

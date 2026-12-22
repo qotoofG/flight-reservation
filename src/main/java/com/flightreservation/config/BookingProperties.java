@@ -8,20 +8,7 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "booking")
 @Validated
 public record BookingProperties(
-        @NotNull
-        @Min(1)
-        Integer cutoffMinutes,
-
-        @NotNull
-        @Min(1)
-        Integer verificationValidityMinutes,
-
-        @NotNull
-        @Min(1)
-        Integer maxVerificationAttempts,
-
-        @NotNull
-        @Min(1)
-        Integer refundWindowHours
-) {
-}
+    @NotNull @Min(1) Integer cutoffMinutes,
+    @NotNull @Min(1) Integer verificationValidityMinutes,
+    @NotNull @Min(1) Integer maxVerificationAttempts,
+    @NotNull @Min(1) Integer refundWindowHours) {}

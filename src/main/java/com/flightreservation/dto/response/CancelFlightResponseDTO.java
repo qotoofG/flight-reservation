@@ -9,9 +9,8 @@ import lombok.Getter;
 @AllArgsConstructor
 @Builder
 public class CancelFlightResponseDTO {
-    private Long flightId;
-    private FlightStatus flightStatus;
-    private int cancelledBookings;
-    private String message;
-
+  private Long flightId;
+  private FlightStatus flightStatus;
+  private int cancelledBookings;
+  private String message;
 }

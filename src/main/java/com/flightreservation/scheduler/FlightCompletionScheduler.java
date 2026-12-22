@@ -9,11 +9,10 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class FlightCompletionScheduler {
 
-    private final FlightCompletionService service;
+  private final FlightCompletionService service;
 
-    @Scheduled(fixedRate = 300000) // Every 5 minutes
-    public void completeArrivedFlights(){
-        service.completeArrivedFlights();
-    }
-
+  @Scheduled(fixedRate = 300000) // Every 5 minutes
+  public void completeArrivedFlights() {
+    service.completeArrivedFlights();
+  }
 }
