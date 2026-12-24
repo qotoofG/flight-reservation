@@ -19,6 +19,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZonedDateTime;
 import java.util.List;
+import java.util.Locale;
+
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -49,9 +51,9 @@ public class AdminFlightService {
 
   @Transactional
   public FlightResponseDTO createFlight(CreateFlightRequestDTO request) {
-    String flightNumber = request.getFlightNumber().strip().toUpperCase();
-    String from = request.getDepartureAirportCode().strip().toUpperCase();
-    String to = request.getArrivalAirportCode().strip().toUpperCase();
+    String flightNumber = request.getFlightNumber().strip().toUpperCase(Locale.ROOT);
+    String from = request.getDepartureAirportCode().strip().toUpperCase(Locale.ROOT);
+    String to = request.getArrivalAirportCode().strip().toUpperCase(Locale.ROOT);
     String airline = request.getAirline().strip();
 
     if (from.equals(to)) {

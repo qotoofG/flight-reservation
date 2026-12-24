@@ -50,6 +50,9 @@ jobs:
       - name: Build and test
         run: ./mvnw clean verify
 
+      - name: Run SpotBugs analysis
+        run: ./mvnw spotbugs:check
+
       - name: Upload test reports
         if: always()
         uses: actions/upload-artifact@v4
