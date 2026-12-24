@@ -19,16 +19,16 @@ public class EmailService {
     SimpleMailMessage message = new SimpleMailMessage();
 
     String emailBody =
-            String.join(
-                    "%n",
-                    "Your booking has been created successfully.",
-                    "",
-                    "Booking Reference: %s",
-                    "Verification Code: %s",
-                    "",
-                    "This code expires in %d minutes.",
-                    "",
-                    "Please enter the verification code to confirm your booking.");
+        String.join(
+            "%n",
+            "Your booking has been created successfully.",
+            "",
+            "Booking Reference: %s",
+            "Verification Code: %s",
+            "",
+            "This code expires in %d minutes.",
+            "",
+            "Please enter the verification code to confirm your booking.");
 
     message.setTo(recipient);
     message.setFrom(sender);
