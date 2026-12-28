@@ -1,5 +1,7 @@
 # Flight Reservation System
 
+[![CI](https://github.com/qotoofG/flight-reservation/actions/workflows/ci.yml/badge.svg)](https://github.com/qotoofG/flight-reservation/actions/workflows/ci.yml)
+
 ## Overview
 
 A RESTful flight reservation system built with Java 21 and Spring Boot. The application allows customers to search for available flights, create and manage reservations, and verify bookings through email. It also provides administrative functionality for managing flights and monitoring reservations.
@@ -136,6 +138,115 @@ Interactive API documentation (Swagger UI) is available at:
 ```text
 http://localhost:8080/swagger-ui/index.html
 ```
+
+## Running with Docker
+
+The application and its PostgreSQL database can be started together with Docker Compose. No local Java, Maven, or PostgreSQL installation is required.
+
+### Prerequisites
+
+- Docker Desktop (includes Docker Compose)
+- A Gmail account with an App Password (requires 2-Step Verification on the Google account) for sending verification emails
+
+### Services
+
+| Service | Image | Port | Purpose |
+|---|---|---|---|
+| `db` | `postgres:18` | 5432 | PostgreSQL database with a health check and a persistent named volume |
+| `app` | Built from the `Dockerfile` | 8080 | Spring Boot application, started after the database is healthy |
+
+The Docker image is built in two stages: Maven builds the application on Java 21, and the final image runs it on a Java 21 JRE. Tests are skipped during the image build and run in the [CI workflow](#continuous-integration).
+
+### 1. Configure Environment Variables
+
+Create a `.env` file in the project root directory with the following variables:
+
+```properties
+DB_NAME=flightReservation
+DB_USER=your_database_username
+DB_PASSWORD=your_database_password
+
+MAIL_USERNAME=your_gmail_address
+MAIL_PASSWORD=your_gmail_app_password
+
+INITIAL_ADMIN_EMAIL=your_admin_email
+INITIAL_ADMIN_FIRST_NAME=your_first_name
+INITIAL_ADMIN_LAST_NAME=your_last_name
+INITIAL_ADMIN_PASSWORD=your_admin_password
+```
+
+- `DB_*` configure the PostgreSQL container and the application's connection to it.
+- `MAIL_*` are the Gmail address and App Password used to send verification emails.
+- `INITIAL_ADMIN_*` define the first administrator account. It is created on the first startup if it does not already exist.
+
+The `.env` file is listed in `.gitignore`. Do not commit it or share its values.
+
+### 2. Build and Start the Containers
+
+From the project root, run:
+
+```bash
+docker compose up --build -d
+```
+
+The first build downloads dependencies and can take a few minutes.
+
+### 3. Verify the Containers
+
+```bash
+docker compose ps
+```
+
+View the application logs:
+
+```bash
+docker compose logs -f app
+```
+
+### 4. Access the Application
+
+- Application: `http://localhost:8080`
+- Swagger UI: `http://localhost:8080/swagger-ui/index.html`
+- OpenAPI JSON: `http://localhost:8080/v3/api-docs`
+
+For the administrative endpoints, log in with `INITIAL_ADMIN_EMAIL` as the username and `INITIAL_ADMIN_PASSWORD` as the password.
+
+### 5. Stop and Restart
+
+```bash
+docker compose down
+```
+
+This stops and removes the containers and network while preserving the database volume.
+
+To start again:
+
+```bash
+docker compose up -d
+```
+
+After changing the code, rebuild the image:
+
+```bash
+docker compose up --build -d
+```
+
+### Database Persistence
+
+PostgreSQL data is stored in the Docker named volume `postgres_data`, so records survive container recreation.
+
+**Warning:** `docker compose down -v` also removes the volume and permanently deletes the database data.
+
+### Email in Docker
+
+The Docker setup sends verification emails through Gmail SMTP using `MAIL_USERNAME` and `MAIL_PASSWORD`. If these are missing or invalid, the application still starts and bookings can be created, but verification emails are not delivered, so those bookings cannot be verified. The failure is written to the application log.
+
+To test the email flow without Gmail, run the application locally with the `dev` profile and Mailpit (see [Quick Start](#quick-start)). The Postman collection reads verification codes from Mailpit, so run it against the local setup, not the Docker setup.
+
+### Troubleshooting
+
+- **Port 5432 or 8080 already in use:** stop the local service using it, or change the left-hand port number in `compose.yaml`.
+- **The `app` container exits right after starting:** run `docker compose logs app`. A missing `INITIAL_ADMIN_*` value is the most common cause.
 
 ## Configuration
 
@@ -283,6 +394,46 @@ Replace `<FLIGHT_ID>` with the ID of the corresponding test flight created throu
 
 These tests require the application and PostgreSQL to be running.
 
+## Continuous Integration
+
+GitHub Actions runs automated checks on every push and on pull requests targeting `main`.
+
+The workflow is defined in `.github/workflows/ci.yml` (workflow name: **Flight Reservation CI**) and contains one job, **Build and Test**, which runs on `ubuntu-latest`.
+
+### Triggers
+
+- Pushes to any branch.
+- Pull requests targeting the `main` branch.
+
+### Environment
+
+- Java 21 (Temurin) with Maven dependency caching.
+- A PostgreSQL 18 service container with a health check. It uses CI-only credentials that are independent of any local or Docker database.
+
+### Steps
+
+1. **Checkout:** retrieves the source code.
+2. **Set up Java 21:** configures the Java environment and the Maven cache.
+3. **Code formatting:** `./mvnw spotless:check` verifies the Java formatting (Google Java Format).
+4. **Build and test:** `./mvnw clean verify` compiles the application and runs the tests.
+5. **Static analysis:** `./mvnw spotbugs:check` runs SpotBugs. Exclusions are configured in `config/spotbugs/spotbugs-exclude.xml`.
+6. **Test reports:** the Surefire reports are uploaded as the `test-reports` artifact, even when an earlier step fails.
+
+### Current Test Coverage
+
+The automated test suite currently contains the Spring Boot application-context smoke test, which verifies that the application starts and connects to PostgreSQL. API behavior is covered by the Postman collection and the concurrency script (see [Testing](#testing)). Unit and integration tests are planned for a future version.
+
+### Running the Checks Locally
+
+```bash
+./mvnw spotless:apply     # fix formatting
+./mvnw spotless:check     # verify formatting
+./mvnw clean verify       # build and run tests
+./mvnw spotbugs:check     # static analysis
+```
+
+The test step starts the application, so it needs a reachable PostgreSQL database configured the same way as for the application.
+
 ## Security
 - Administrative endpoints are protected using Spring Security and HTTP Basic Authentication.
 - Public flight and customer booking endpoints do not require authentication.
@@ -298,35 +449,49 @@ Additional improvements are planned for future versions.
 
 ```text
 flight-reservation/
-├── docs/
-│   └── images/
-│       └── swagger-ui.png
+├── .github/
+│   └── workflows/
+│       └── ci.yml                      # GitHub Actions CI workflow
+├── .mvn/                               # Maven wrapper configuration
+├── config/
+│   └── spotbugs/
+│       └── spotbugs-exclude.xml        # SpotBugs exclusions
 ├── postman/
 │   ├── Flight-Reservation-API.postman_collection.json
 │   └── Flight-Reservation-Local.postman_environment.json
 ├── scripts/
 │   └── concurrency/
-│       └── parallel-booking-test.sh
+│       └── parallel-booking-test.sh    # Parallel booking tests
 ├── src/
-│   └── main/
-│       ├── java/
-│       │   └── com/
-│       │       └── flightreservation/
-│       │           ├── config/
-│       │           ├── controller/
-│       │           ├── dto/
-│       │           ├── entity/
-│       │           ├── enums/
-│       │           ├── event/
-│       │           ├── exception/
-│       │           ├── listener/
-│       │           ├── mapper/
-│       │           ├── repository/
-│       │           ├── scheduler/
-│       │           ├── security/
-│       │           ├── service/
-│       │           └── util/
-│       └── resources/
+│   ├── main/
+│   │   ├── java/
+│   │   │   └── com/
+│   │   │       └── flightreservation/
+│   │   │           ├── config/
+│   │   │           ├── controller/
+│   │   │           ├── dto/
+│   │   │           ├── entity/
+│   │   │           ├── enums/
+│   │   │           ├── event/
+│   │   │           ├── exception/
+│   │   │           ├── listener/
+│   │   │           ├── mapper/
+│   │   │           ├── repository/
+│   │   │           ├── scheduler/
+│   │   │           ├── security/
+│   │   │           ├── service/
+│   │   │           └── util/
+│   │   └── resources/
+│   │       ├── application.properties
+│   │       └── application-dev.properties
+│   └── test/
+├── .dockerignore
+├── .gitattributes
+├── .gitignore
+├── compose.yaml                        # Docker Compose: application + PostgreSQL
+├── Dockerfile                          # Multi-stage build (Maven, then JRE 21)
+├── mvnw
+├── mvnw.cmd
 ├── pom.xml
 └── README.md
 ```
